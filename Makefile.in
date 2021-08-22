@@ -67,7 +67,7 @@ CFLAGS = $(FLAGS) $(PROF) $(CYG) $(WARN) $(DEFS) $(LIBDIRPATH)
 ##
 ## How to build the target:
 ##
-all:		npiet html
+all:		npiet #html
 
 npiet:		npiet.o
 	$(CC) $(LDFLAGS) $(PROF) -o npiet npiet.o $(LIBS)
