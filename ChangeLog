@@ -1,4 +1,56 @@
+2020-08-09  bond  <schoenfr@myth>
 
+	* version set to 1.3f
+
+	* add a warn runtime flag to tell about division by zero and
+	  modulo by zero error. and print a warning if stack is empty.
+
+2016-08-08  <schoenfr@myth>
+
+	* version set to 1.3e
+	
+	* npiet.c: added patch for `the pointer command [...] does not
+  	  rotate the dp'' bug.
+
+	* examples/{runtest.sh,pointer_test.ppm}: added testcase for the
+  	  direction pointer bug.
+
+	  bugreport, patch and patch with testcase provided by Joel
+	  <cincodenada@gmail.com> - thanks a lot !
+
+2014-12-04  <schoenfr@myth>
+
+	* version set to 1.3d
+
+	* Makefile.in: added patch to create a non existing directory
+	  specified by prefix configure option, e.g.
+	    ./configure --prefix=/tmp/foo/bar
+
+	  bugreport and patch supplied by Yusuke Endoh
+	  <mame@ruby-lang.org> - thank you !
+
+2014-11-19  <schoenfr@myth>
+
+	* version set to 1.3c
+
+	* npiet.c: added patch for giflib 5.1 support
+
+	  this time i received patches about this issue from two guys,
+	  just half an our apart - thank you very much !
+	  Baptiste Jonglez <baptiste@bitsofnetworks.org>
+	  Yusuke Endoh <mame@ruby-lang.org>
+
+2014-01-27  <schoenfr@myth>
+	
+	* version set to 1.3b
+	
+	* npiet.c: added patch for giflib 5.x support 
+
+	* Makefile.in: added patch for DESTDIR support
+
+	  both patches are kindly supported by Baptiste Jonglez
+	  <bjonglez@illyse.org> 
+	
 2011-09-23  <schoenfr@myth>
 
 	* version set to 1.3a
