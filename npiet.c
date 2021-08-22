@@ -1,6 +1,6 @@
 /*
  * npiet.c:						May 2004
- * (schoenfr@web.de)					Jan 2010
+ * (schoenfr@web.de)					Aug 2016
  *
  * npiet is an interperter for the piet programming language.
  * 
@@ -54,7 +54,7 @@
  *
  */
 
-char *version = "v1.3a";
+char *version = "v1.3f";
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,6 +93,7 @@ usage (int rc)
   fprintf (stderr, "options:\n");
   fprintf (stderr, "\t-v         - be verbose (default: off)\n");
   fprintf (stderr, "\t-q         - be quiet (default: off)\n");
+  fprintf (stderr, "\t-w         - show warnings (default: off)\n");
   fprintf (stderr, "\t-e <n>     - execution steps (default: unlimited)\n");
   fprintf (stderr, "\t-t         - trace (default: off)\n");
   fprintf (stderr, "\t-ub        - unknown colors are black "
@@ -124,6 +125,9 @@ int verbose = 0;
 
 /* be quiet - actually only suppresses the prompt when doing input: */
 int quiet = 0;
+
+/* show warnings - like div by zero or so: */
+int warn = 0;
 
 /* show program execution information: */
 int trace = 0;
@@ -175,6 +179,7 @@ int version_11 = 0;
                             && exec_step <= gd_trace_end) printf
 #define t2printf	if (trace > 1) printf
 #define vprintf		if (verbose) printf
+#define wprintf		if (warn) printf
 
 int 
 parse_args (int argc, char **argv)
@@ -189,6 +194,9 @@ parse_args (int argc, char **argv)
     } else if (! strcmp (argv [0], "-t")) {
       trace++;
       vprintf ("info: trace set to %d\n", trace);
+    } else if (! strcmp (argv [0], "-w")) {
+      warn = 1;
+      vprintf ("info: warn set to %d\n", warn);
     } else if (! strcmp (argv [0], "-d")) {
       debug++;
       dprintf ("info: debug set to %d\n", debug);
@@ -286,6 +294,30 @@ parse_args (int argc, char **argv)
 }
 
 
+/* informal step counter: */
+unsigned exec_step = 0;
+
+/*
+ * helper about warning printing:
+ */
+void wflush ()
+{
+  if (! warn) {
+    return;
+  }
+
+  fflush (stdout);
+
+  if (warn++ > 100) {
+    wprintf ("\nwarning: 100 thousand warnings shown - stopping this...\n");
+    fflush (stdout);
+    warn = 0;
+    max_exec_step = exec_step;
+  }
+}
+
+
+
 extern void alloc_cells (int n_width, int n_height);
 
 
@@ -371,9 +403,6 @@ int p_xpos, p_ypos;		/* execution position */
 			 ((dp) == 'l' ? 'd' : 'r')))
 #define dp_dx(dp)	((dp) == 'l' ? -1 : ((dp) == 'r' ? 1 : 0))
 #define dp_dy(dp)	((dp) == 'u' ? -1 : ((dp) == 'd' ? 1 : 0))
-
-/* informal step counter: */
-unsigned exec_step = 0;
 
 /*
  * stack space for runtime action: 
@@ -1203,6 +1232,18 @@ read_png (char *fname)
 
 #include <gif_lib.h>
 
+#if defined GIFLIB_MAJOR && GIFLIB_MAJOR >= 5
+static void PrintGifErrorStr(const char *str)
+{
+  fprintf(stderr, "Error in GIF library: %s\n", str);
+}
+
+static void PrintGifError(int errorCode)
+{
+  PrintGifErrorStr(GifErrorString(errorCode));
+}
+#endif
+
 int
 read_gif (char *fname) 
 {
@@ -1217,21 +1258,40 @@ read_gif (char *fname)
     return -1;
   }
 
-  if (! (gif = DGifOpenFileName (fname))) {
+#if defined GIFLIB_MAJOR && GIFLIB_MAJOR >= 5
+  int errcode;
+  gif = DGifOpenFileName (fname, &errcode);
+#else
+  gif = DGifOpenFileName (fname);
+#endif
+
+  if (gif == NULL) {
     /* return error silently: */
     return -1;
   }
   
   if (DGifGetRecordType (gif, &rtype) == GIF_ERROR) {
+#if defined GIFLIB_MAJOR && GIFLIB_MAJOR >= 5
+    PrintGifError (gif->Error);
+#else
     PrintGifError ();
+#endif
+#if defined GIFLIB_MAJOR && (GIFLIB_MAJOR >= 6 || (GIFLIB_MAJOR == 5 && GIFLIB_MINOR >= 1))
+    DGifCloseFile (gif, &errcode);
+#else
     DGifCloseFile (gif);
+#endif
     return -1;
   }
 
   if (rtype != IMAGE_DESC_RECORD_TYPE 
       || DGifGetImageDesc (gif) == GIF_ERROR) {
     fprintf (stderr, "error: unknown gif format - exiting\n");
+#if defined GIFLIB_MAJOR && (GIFLIB_MAJOR >= 6 || (GIFLIB_MAJOR == 5 && GIFLIB_MINOR >= 1))
+    DGifCloseFile (gif, &errcode);
+#else
     DGifCloseFile (gif);
+#endif
     exit (-1);
   }
 
@@ -1297,7 +1357,11 @@ read_gif (char *fname)
     }
   }
 
+#if defined GIFLIB_MAJOR && (GIFLIB_MAJOR >= 6 || (GIFLIB_MAJOR == 5 && GIFLIB_MINOR >= 1))
+  DGifCloseFile (gif, &errcode);
+#else
   DGifCloseFile (gif);
+#endif
 
   return 0;
 }
@@ -1780,6 +1844,7 @@ piet_action (int c_col, int a_col, int num_cells, char *msg)
 	num_stack--;
       } else {
 	tprintf ("info: pop failed: stack underflow\n");
+	wprintf ("\nwarning: pop failed: stack underflow\n"); wflush ();
       }
       tdump_stack ();
     }
@@ -1864,11 +1929,13 @@ piet_action (int c_col, int a_col, int num_cells, char *msg)
       tprintf ("action: divide\n");
       if (num_stack < 2) {
 	tprintf ("info: divide failed: stack underflow \n");
+	wprintf ("\nwarning: divide failed: division by zero\n"); wflush ();
       } else if (stack [num_stack - 1] == 0) {
  	/* try to put a undefined, but visible value on stack: */
 	stack [num_stack - 2] = 99999999;
 	num_stack--;
 	tprintf ("info: divide failed: division by zero\n");
+	wprintf ("\nwarning: divide failed: division by zero\n"); wflush ();
       } else {
 	stack [num_stack - 2] = stack [num_stack - 2] / stack [num_stack - 1];
 	num_stack--;
@@ -1889,6 +1956,13 @@ piet_action (int c_col, int a_col, int num_cells, char *msg)
       tprintf ("action: mod\n");
       if (num_stack < 2) {
 	tprintf ("info: mod failed: stack underflow \n");
+	wprintf ("\nwarning: mod failed: stack underflow \n"); wflush ();
+      } else if (stack [num_stack - 1] == 0) {
+ 	/* try to put a undefined, but visible value on stack: */
+	stack [num_stack - 2] = 99999999;
+	num_stack--;
+	tprintf ("info: mod failed: modulo by zero\n");
+	wprintf ("\nwarning: mod failed modulo by zero\n"); wflush ();
       } else {
 	stack [num_stack - 2] = stack [num_stack - 2] % stack [num_stack - 1];
 	num_stack--;
@@ -1956,7 +2030,7 @@ piet_action (int c_col, int a_col, int num_cells, char *msg)
 	for (i = 0; val > 0 && i < (val % 4); i++) {
 	  p_dir_pointer = turn_dp (p_dir_pointer);
 	}
-	for (i = 0; val < 0 && i > ((-1 * val) % 4); i++) {
+	for (i = 0; val < 0 && i > -((-1 * val) % 4); i--) {
 	  p_dir_pointer = turn_dp_inv (p_dir_pointer);
 	}
 	num_stack--;

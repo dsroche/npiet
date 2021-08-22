@@ -55,6 +55,7 @@ INSTALL_DATA =		@INSTALL_DATA@
 ##
 SHELL = /bin/sh
 RM = rm
+MKDIR = mkdir
 
 ##
 ## And more:
@@ -91,6 +92,7 @@ al:
 
 
 test:	check
+	@echo done
 
 check:
 	(cd examples ; make)
@@ -99,10 +101,12 @@ check:
 ## installation:
 ##
 install:	$(PRG)
-	$(INSTALL_PROGRAM) npiet $(BINDIR)
-	$(INSTALL_PROGRAM) npietedit $(BINDIR)
-	$(INSTALL_DATA) npiet.1  $(MANDIR)
-	$(INSTALL_DATA) npietedit.1 $(MANDIR)
+	${MKDIR} -p $(DESTDIR)$(BINDIR)
+	$(INSTALL_PROGRAM) npiet $(DESTDIR)$(BINDIR)
+	$(INSTALL_PROGRAM) npietedit $(DESTDIR)$(BINDIR)
+	${MKDIR} -p $(DESTDIR)$(MANDIR)
+	$(INSTALL_DATA) npiet.1  $(DESTDIR)$(MANDIR)
+	$(INSTALL_DATA) npietedit.1 $(DESTDIR)$(MANDIR)
 
 ##
 ## some possible ``clean'' targets:
