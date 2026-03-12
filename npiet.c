@@ -2769,8 +2769,9 @@ do_n_str_cmd (char *do_n_str)
  * save a trace picture on ^C too:
  */
 void
-do_signal ()
+do_signal (int sig)
 {
+  (void)sig;
   gd_save ();
   exit (-6);
 }

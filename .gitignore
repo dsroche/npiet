@@ -1,1 +1,11 @@
 .DS_Store
+
+# Generated files
+config.h
+config.log
+config.status
+Makefile
+
+# Compiler output
+*.o
+npiet
